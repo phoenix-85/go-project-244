@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"go.yaml.in/yaml/v4"
 )
 
 func ParseFile(fp string) (map[string]any, error) {
@@ -19,6 +21,12 @@ func ParseFile(fp string) (map[string]any, error) {
 	switch ext {
 	case ".json":
 		err := json.Unmarshal(file, &out)
+		if err != nil {
+			return map[string]any{}, err
+		}
+		return out, nil
+	case ".yml", ".yaml":
+		err := yaml.Unmarshal(file, &out)
 		if err != nil {
 			return map[string]any{}, err
 		}
