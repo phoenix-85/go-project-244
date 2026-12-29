@@ -16,7 +16,7 @@ func GenDiff(format, filepath1, filepath2 string) (string, error) {
 	}
 
 	diff := internal.Differ(data1, data2)
-	out := internal.Format(diff, format)
+	out := internal.Formatter(diff, format)
 
 	return out, nil
 }

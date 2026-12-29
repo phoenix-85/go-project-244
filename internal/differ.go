@@ -12,28 +12,56 @@ type Diff struct {
 	Type      string
 }
 
-func Differ(data1, data2 map[string]any) (out []Diff) {
+type DiffNode struct {
+	Diff
+	Children []DiffNode
+}
+
+func Differ(data1, data2 map[string]any) DiffNode {
+	return getDiff(data1, data2)
+}
+
+func getSortedUniqueKeys(m1, m2 map[string]any) []string {
 	keys := slices.Concat(
-		slices.Collect(maps.Keys(data1)),
-		slices.Collect(maps.Keys(data2)),
+		slices.Collect(maps.Keys(m1)),
+		slices.Collect(maps.Keys(m2)),
 	)
 	slices.Sort(keys)
+	return slices.Compact(keys)
+}
 
-	uniques := slices.Compact(keys)
+func getDiff(m1, m2 map[string]any) (out DiffNode) {
+	for _, k := range getSortedUniqueKeys(m1, m2) {
+		v1, ok1 := m1[k]
+		v2, ok2 := m2[k]
 
-	for _, k := range uniques {
-		v1 := data1[k]
-		v2 := data2[k]
+		map1, isMap1 := v1.(map[string]any)
+		map2, isMap2 := v2.(map[string]any)
 
 		switch {
-		case v1 == nil:
-			out = append(out, Diff{Key: k, PrevValue: v1, CurrValue: v2, Type: "added"})
-		case v2 == nil:
-			out = append(out, Diff{Key: k, PrevValue: v1, CurrValue: v2, Type: "removed"})
+		case isMap1 && isMap2:
+			node := getDiff(map1, map2)
+			node.Key = k
+			node.Type = "unchanged"
+			out.Children = append(out.Children, node)
+		case isMap1:
+			node := getDiff(map1, map1)
+			node.Key = k
+			node.Type = "removed"
+			out.Children = append(out.Children, node)
+		case isMap2:
+			node := getDiff(map2, map2)
+			node.Key = k
+			node.Type = "added"
+			out.Children = append(out.Children, node)
+		case !ok1:
+			out.Children = append(out.Children, DiffNode{Key: k, CurrValue: v2, Type: "added"})
+		case !ok2:
+			out.Children = append(out.Children, DiffNode{Key: k, PrevValue: v1, Type: "removed"})
 		case v1 == v2:
-			out = append(out, Diff{Key: k, PrevValue: v1, CurrValue: v2, Type: "notchanged"})
+			out.Children = append(out.Children, DiffNode{Key: k, PrevValue: v1, CurrValue: v2, Type: "unchanged"})
 		default:
-			out = append(out, Diff{Key: k, PrevValue: v1, CurrValue: v2, Type: "changed"})
+			out.Children = append(out.Children, DiffNode{Key: k, PrevValue: v1, CurrValue: v2, Type: "changed"})
 		}
 	}
 
